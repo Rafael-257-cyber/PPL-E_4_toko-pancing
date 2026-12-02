@@ -1,5 +1,6 @@
 // src/context/CartContext.jsx
 import { createContext, useContext, useState, useMemo, useCallback, useEffect } from 'react';
+import { calculateCartSummary } from '../utils/pricing';
 
 const CartContext = createContext();
 
@@ -55,8 +56,8 @@ export const CartProvider = ({ children }) => {
     setCartItems([]);
   }, []);
 
-  const totalPrice = useMemo(() => {
-    return cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
+  const { originalSubtotal, discountTotal, subtotalAfterDiscount: totalPrice } = useMemo(() => {
+    return calculateCartSummary(cartItems);
   }, [cartItems]);
 
   const cartCount = useMemo(() => {
@@ -69,6 +70,8 @@ export const CartProvider = ({ children }) => {
     removeFromCart,
     updateQuantity,
     clearCart,
+    originalSubtotal,
+    discountTotal,
     totalPrice,
     cartCount,
   };

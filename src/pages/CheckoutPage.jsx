@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { ordersAPI, shippingAPI, getImageUrl } from '../services/api';
+import { getItemPricing } from '../utils/pricing';
 
 const COURIER_NAMES = {
   jne: 'JNE', anteraja: 'AnterAja', tiki: 'TIKI', spx: 'Shopee Express',
@@ -16,7 +17,7 @@ const COURIER_NAMES = {
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { user, token } = useAuth();
-  const { cartItems, removeFromCart, updateQuantity, totalPrice, clearCart } = useCart();
+  const { cartItems, removeFromCart, updateQuantity, originalSubtotal, discountTotal, totalPrice, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -439,28 +440,61 @@ export default function CheckoutPage() {
 
                   {/* Items */}
                   <div className="max-h-60 overflow-y-auto mb-6 pb-4 border-b border-gray-100 space-y-3">
-                    {cartItems.map((item) => (
-                      <div key={item.id} className="flex gap-3">
-                        <img
-                          src={getImageUrl(item.image)}
-                          alt={item.name}
-                          className="w-12 h-12 object-cover rounded-lg bg-gray-100 flex-shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-800 line-clamp-2">{item.name}</p>
-                          <p className="text-xs text-gray-500 mt-1">{item.quantity}x {formatPrice(item.price)}</p>
-                          <p className="text-sm font-semibold text-gray-800 mt-1">{formatPrice(item.price * item.quantity)}</p>
+                    {cartItems.map((item) => {
+                      const pricing = getItemPricing(item);
+                      return (
+                        <div key={item.id} className="flex gap-3">
+                          <img
+                            src={getImageUrl(item.image)}
+                            alt={item.name}
+                            className="w-12 h-12 object-cover rounded-lg bg-gray-100 flex-shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-800 line-clamp-2">{item.name}</p>
+                            {pricing.discountPerUnit > 0 ? (
+                              <>
+                                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                  <span className="text-xs text-gray-400 line-through">
+                                    {pricing.quantity}x {formatPrice(pricing.originalPrice)}
+                                  </span>
+                                  <span className="text-xs bg-red-100 text-red-600 font-semibold px-1.5 py-0.5 rounded">
+                                    {pricing.discountPercentage > 0 ? `Diskon ${pricing.discountPercentage}%` : 'Diskon'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-gray-600 mt-0.5">
+                                  {pricing.quantity}x {formatPrice(pricing.finalUnitPrice)} (hemat {formatPrice(pricing.discountLineTotal)})
+                                </p>
+                              </>
+                            ) : (
+                              <p className="text-xs text-gray-500 mt-1">{pricing.quantity}x {formatPrice(pricing.originalPrice)}</p>
+                            )}
+                            <p className="text-sm font-semibold text-gray-800 mt-1">{formatPrice(pricing.finalLineTotal)}</p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Totals */}
                   <div className="space-y-3 mb-6">
                     <div className="flex justify-between text-sm text-gray-600">
-                      <span>Subtotal ({cartItems.length} Produk)</span>
-                      <span>{formatPrice(totalPrice)}</span>
+                      <span>Harga Barang Sebelum Diskon ({cartItems.length} Produk)</span>
+                      <span>{formatPrice(originalSubtotal)}</span>
                     </div>
+
+                    <div className="flex justify-between text-sm text-gray-600">
+                      <span>Diskon Promo</span>
+                      <span className={discountTotal > 0 ? 'text-green-600 font-medium' : 'text-gray-400'}>
+                        {discountTotal > 0 ? `- ${formatPrice(discountTotal)}` : formatPrice(0)}
+                      </span>
+                    </div>
+
+                    {discountTotal > 0 && (
+                      <div className="flex justify-between text-sm text-gray-700 font-medium">
+                        <span>Subtotal Setelah Diskon</span>
+                        <span>{formatPrice(totalPrice)}</span>
+                      </div>
+                    )}
 
                     <div className="flex justify-between text-sm text-gray-600">
                       <span>
@@ -477,7 +511,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div className="border-t border-gray-200 pt-3 flex justify-between">
-                      <span className="font-bold text-gray-800">Total</span>
+                      <span className="font-bold text-gray-800">Total Bayar</span>
                       <span className="font-bold text-blue-600 text-lg">{formatPrice(finalTotal)}</span>
                     </div>
                   </div>

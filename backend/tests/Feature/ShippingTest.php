@@ -151,4 +151,33 @@ class ShippingTest extends TestCase
         $this->assertEquals(59000, Order::firstOrFail()->total_price);
         $this->assertSame(8, $this->product->fresh()->stock);
     }
+
+    #[PreserveGlobalState(false)]
+    public function test_checkout_applies_active_promo_discount_before_shipping(): void
+    {
+        $promo = \App\Models\Promo::create([
+            'title' => 'Diskon 20%',
+            'subtitle' => 'Promo Tes',
+            'discount_percentage' => 20,
+            'is_active' => true,
+        ]);
+        $this->product->promos()->attach($promo->id);
+
+        $this->provider($this->rates());
+        // Product price = 25000, qty = 2 -> original = 50000, discount 20% = 10000, subtotal = 40000, ongkir = 9000 -> total = 49000
+        Mockery::mock('alias:Midtrans\Snap')->shouldReceive('getSnapToken')->once()->withArgs(
+            fn ($params) => $params['transaction_details']['gross_amount'] === 49000
+        )->andReturn('test-snap-token');
+
+        $this->postJson('/api/orders/checkout', $this->checkout())->assertCreated()
+            ->assertJsonPath('pricing_breakdown.original_subtotal', 50000)
+            ->assertJsonPath('pricing_breakdown.discount_total', 10000)
+            ->assertJsonPath('pricing_breakdown.subtotal_after_discount', 40000)
+            ->assertJsonPath('pricing_breakdown.shipping_cost', 9000)
+            ->assertJsonPath('pricing_breakdown.total_price', 49000);
+
+        $order = Order::with('items')->firstOrFail();
+        $this->assertEquals(49000, $order->total_price);
+        $this->assertEquals(20000, $order->items->first()->price);
+    }
 }

@@ -110,7 +110,17 @@ class OrderController extends Controller
         $shippingCost = $shippingRate['cost'];
 
         try {
-            $order = DB::transaction(function () use ($request, $shippingCost, $shippingRate, $quote) {
+            $pricingSummary = [
+                'original_subtotal' => 0,
+                'discount_total' => 0,
+                'subtotal_after_discount' => 0,
+                'shipping_cost' => $shippingCost,
+                'total_price' => 0,
+            ];
+
+            $order = DB::transaction(function () use ($request, $shippingCost, $shippingRate, $quote, &$pricingSummary) {
+                $originalSubtotal = 0;
+                $discountTotal = 0;
                 $subtotal = 0;
                 $orderItems = [];
                 $weight = 0;
@@ -123,18 +133,36 @@ class OrderController extends Controller
                         throw new \RuntimeException('Product ' . $productName . ' stock not available');
                     }
 
+                    $unitOriginalPrice = (int) round((float) $product->price);
+                    $activePromo = $product->promos()->where('is_active', true)->first();
+                    $unitDiscount = $activePromo
+                        ? (int) round(($unitOriginalPrice * (float) $activePromo->discount_percentage) / 100)
+                        : 0;
+                    $unitFinalPrice = max(0, $unitOriginalPrice - $unitDiscount);
+
                     $weight += (int) $product->weight_grams * $item['quantity'];
-                    $subtotal += $product->price * $item['quantity'];
+                    $originalSubtotal += $unitOriginalPrice * $item['quantity'];
+                    $discountTotal += $unitDiscount * $item['quantity'];
+                    $subtotal += $unitFinalPrice * $item['quantity'];
                     $orderItems[] = [
                         'product_id' => $item['product_id'],
                         'quantity' => $item['quantity'],
-                        'price' => $product->price,
+                        'price' => $unitFinalPrice,
                     ];
                 }
 
                 if ($weight !== $quote['weight_grams']) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['shipping_cost' => 'Berat produk berubah. Periksa ongkir kembali.']);
                 }
+
+                $pricingSummary = [
+                    'original_subtotal' => $originalSubtotal,
+                    'discount_total' => $discountTotal,
+                    'subtotal_after_discount' => $subtotal,
+                    'shipping_cost' => $shippingCost,
+                    'total_price' => $subtotal + $shippingCost,
+                ];
+
                 $order = Order::create([
                     'user_id' => $request->user()->id,
                     'shipping_name' => $request->shipping_name,
@@ -171,9 +199,11 @@ class OrderController extends Controller
                 \Midtrans\Config::$isSanitized = config('midtrans.is_sanitized');
                 \Midtrans\Config::$is3ds = config('midtrans.is_3ds');
 
+                $invoice = 'INV-' . $order->id . '-' . bin2hex(random_bytes(8));
+
                 $params = array(
                     'transaction_details' => array(
-                        'order_id' => 'INV-' . $order->id,
+                        'order_id' => $invoice,
                         'gross_amount' => (int) $order->total_price,
                     ),
                     'customer_details' => array(
@@ -190,7 +220,7 @@ class OrderController extends Controller
 
                 try {
                     $snapToken = \Midtrans\Snap::getSnapToken($params);
-                    $order->update(['snap_token' => $snapToken]);
+                    $order->update(['snap_token' => $snapToken, 'midtrans_order_id' => $invoice]);
                 } catch (\Exception $e) {
                     throw new \RuntimeException('Failed to get payment token: ' . $e->getMessage());
                 }
@@ -210,7 +240,8 @@ class OrderController extends Controller
         return response()->json([
             'message' => 'Order created successfully',
             'order' => $order->load('items'),
-            'total_price' => $order->total_price
+            'total_price' => $order->total_price,
+            'pricing_breakdown' => $pricingSummary,
         ], 201);
     }
 
