@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiArrowUp } from 'react-icons/fi';
+import { FiArrowUp, FiAlertTriangle } from 'react-icons/fi';
 import { FaDollarSign, FaShoppingCart, FaBox, FaUsers } from 'react-icons/fa';
 import AdminLayout from '../components/AdminLayout';
 import { adminAPI } from '../services/api';
@@ -8,6 +8,7 @@ import { adminAPI } from '../services/api';
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
+  const [lowStockItems, setLowStockItems] = useState([]);
   const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,6 +26,7 @@ export default function AdminDashboard() {
       
       // Use actual recent orders from API
       setRecentOrders(statsRes.data.recent_orders || []);
+      setLowStockItems(statsRes.data.low_stock_items || []);
 
       // Fetch chart data
       try {
@@ -123,6 +125,57 @@ export default function AdminDashboard() {
             color="bg-orange-500"
           />
         </div>
+
+        {/* Critical Stock Warning */}
+        {(stats?.low_stock_products > 0 || lowStockItems.length > 0) && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg shadow-sm p-5 mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-lg bg-amber-500 text-white flex-shrink-0">
+                  <FiAlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-amber-900">
+                    Peringatan Stok Kritis ({stats?.low_stock_products ?? lowStockItems.length} Produk)
+                  </h2>
+                  <p className="text-sm text-amber-800">
+                    Terdapat {stats?.low_stock_products ?? lowStockItems.length} produk dengan stok di bawah 5 unit yang perlu segera di-restock.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate('/admin/products')}
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-lg transition-colors self-start sm:self-center flex-shrink-0"
+              >
+                Restock Produk
+              </button>
+            </div>
+
+            {lowStockItems.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {lowStockItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-3.5 py-2.5"
+                  >
+                    <span className="text-sm font-medium text-gray-800 truncate" title={item.name}>
+                      {item.name}
+                    </span>
+                    <span
+                      className={`text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0 ${
+                        item.stock <= 0
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {item.stock <= 0 ? 'Habis (0 unit)' : `Sisa ${item.stock} unit`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Charts & Recent Orders */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

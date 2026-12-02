@@ -39,6 +39,9 @@ class DashboardController extends Controller
 
         // Low Stock Products (< 5)
         $lowStockProducts = Product::where('stock', '<', 5)->count();
+        $lowStockItems = Product::where('stock', '<', 5)
+            ->orderBy('stock', 'asc')
+            ->get(['id', 'name', 'stock']);
 
         // Revenue by Status (All time)
         $revenueByStatus = Order::where('status', '!=', 'cancelled')
@@ -73,6 +76,7 @@ class DashboardController extends Controller
             ],
             'revenue_by_status' => $revenueByStatus,
             'recent_orders' => $recentOrders,
+            'low_stock_items' => $lowStockItems,
         ], 200);
     }
 
