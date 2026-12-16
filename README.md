@@ -58,5 +58,9 @@ Sistem ini menggunakan **11 tabel relasional** yang saling terhubung:
 
 1. **Clone repositori ini:**
    ```bash
-   git clone [https://github.com/username-kamu/nama-repo-fishgear.git](https://github.com/username-kamu/nama-repo-fishgear.git)
-   cd nama-repo-fishgear
+   ## 🚀 Panduan Instalasi & Menjalankan Proyek (Lokal)
+
+1. **Clone repositori ini:**
+   ```bash
+   git clone [https://github.com/Rafael-257-cyber/PPL-E_4_toko-pancing.git](https://github.com/Rafael-257-cyber/PPL-E_4_toko-pancing.git)
+   cd PPL-E_4_toko-pancing
